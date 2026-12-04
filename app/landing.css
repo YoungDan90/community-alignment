@@ -459,6 +459,20 @@
 .mobile-login { display: none; }
 
 /* ── MOBILE ── */
+.nav-links a { white-space: nowrap; }
+.nav-logo { white-space: nowrap; }
+@media (max-width: 1360px) {
+  .landing-nav, .landing-nav.scrolled { padding-left: 2rem; padding-right: 2rem; }
+  .nav-links { gap: 1.4rem; }
+  .nav-links a { font-size: 0.74rem; letter-spacing: 0.1em; }
+}
+@media (max-width: 1120px) {
+  .nav-logo span { display: none; }
+  .nav-links { gap: 1rem; }
+  .nav-links a { font-size: 0.7rem; letter-spacing: 0.08em; }
+  .nav-cta { padding: 0.5rem 0.9rem !important; }
+}
+
 @media (max-width: 768px) {
   .landing-nav { padding: 1rem 1.5rem; }
   .nav-links { display: none; }

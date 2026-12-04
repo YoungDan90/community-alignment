@@ -6,6 +6,9 @@ import { isNativeApp } from '@/lib/notifications/push';
 export default function ServiceWorkerRegistrar() {
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
+    // The PWA worker precaches member-app routes; it has no place on the
+    // public events subdomain.
+    if (window.location.hostname.startsWith('events.')) return;
 
     // The native app always loads from a live server (no offline/PWA use
     // case — see capacitor.config.ts) and registering the SW here causes

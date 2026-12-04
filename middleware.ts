@@ -17,8 +17,27 @@ const signedInRedirects = ['/login', '/signup']
 // website or the public join form.
 const marketingRoutes = ['/', '/join']
 
+// events.alignmentchurch.uk is served from app/events-site in this same
+// deployment; the subdomain's own paths map onto that folder.
+const EVENTS_HOST_PREFIX = 'events.'
+const EVENTS_SITE_PATH = '/events-site'
+
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
+  const host = request.headers.get('host') ?? ''
+
+  if (host.startsWith(EVENTS_HOST_PREFIX)) {
+    const url = request.nextUrl.clone()
+    url.pathname = pathname === '/' ? EVENTS_SITE_PATH : `${EVENTS_SITE_PATH}${pathname}`
+    return NextResponse.rewrite(url)
+  }
+
+  // On the main domain, send the internal folder path to the subdomain so
+  // each event has one canonical, shareable URL.
+  if (pathname.startsWith(EVENTS_SITE_PATH) && host.endsWith('alignmentchurch.uk')) {
+    const rest = pathname.slice(EVENTS_SITE_PATH.length)
+    return NextResponse.redirect(`https://events.alignmentchurch.uk${rest || '/'}${request.nextUrl.search}`, 308)
+  }
 
   // capacitor.config.ts tags every native-app request with this UA suffix
   // so it can be told apart from someone just visiting the site in Safari.

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import UpcomingEventsPreview from '@/components/events-site/UpcomingEventsPreview';
+import { EVENTS_SITE_URL } from '@/lib/events/config';
 import './landing.css';
 
 export default function LandingPage() {
@@ -69,6 +71,7 @@ export default function LandingPage() {
           <li><a href="#leaders">Leadership</a></li>
           <li><a href="#beliefs">Beliefs</a></li>
           <li><a href="#services">Services</a></li>
+          <li><a href={EVENTS_SITE_URL}>Events</a></li>
           <li><a href="#connect">Connect</a></li>
           <li><a href="#give">Give</a></li>
           <li><Link href="/join" className="nav-cta">Join Us</Link></li>
@@ -227,27 +230,9 @@ export default function LandingPage() {
 
           <div className="gold-divider reveal"><span>Upcoming Events</span></div>
 
-          <div className="events-grid">
-            <div className="event-card reveal">
-              <div className="event-date">May</div>
-              <h4>Prophetic Night</h4>
-              <p>An evening of worship and prophetic ministry. Open to all.</p>
-            </div>
-            <div className="event-card reveal reveal-delay-1">
-              <div className="event-date">Jun</div>
-              <h4>Community Outreach</h4>
-              <p>Serving Southend-on-Sea together. Details to follow.</p>
-            </div>
-            <div className="event-card reveal reveal-delay-2">
-              <div className="event-date">Jun</div>
-              <h4>Prayer &amp; Fasting Week</h4>
-              <p>Corporate prayer and seeking the face of God as a community.</p>
-            </div>
-            <div className="event-card reveal reveal-delay-3">
-              <div className="event-date">Jul</div>
-              <h4>Teaching Series Launch</h4>
-              <p>A new apostolic teaching series on kingdom identity.</p>
-            </div>
+          <UpcomingEventsPreview />
+          <div style={{ textAlign: 'center', marginTop: '2rem' }}>
+            <a href={EVENTS_SITE_URL} className="btn-primary">See all events &amp; reserve a place</a>
           </div>
         </div>
       </section>
@@ -353,7 +338,10 @@ export default function LandingPage() {
           <a href="https://www.tiktok.com/@alignmentchurchsouthend" target="_blank" rel="noopener noreferrer" style={{ color: 'rgba(198,167,94,0.7)', textDecoration: 'none', fontSize: '0.78rem', letterSpacing: '0.12em', textTransform: 'uppercase' }}>TikTok</a>
           <a href="https://www.facebook.com/share/17oeTLmkE1/?mibextid=wwXIfr" target="_blank" rel="noopener noreferrer" style={{ color: 'rgba(198,167,94,0.7)', textDecoration: 'none', fontSize: '0.78rem', letterSpacing: '0.12em', textTransform: 'uppercase' }}>Facebook</a>
         </div>
-        <p style={{ marginTop: '1rem' }}>
+        <p style={{ marginTop: '1rem', display: 'flex', gap: '1.5rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+          <a href={EVENTS_SITE_URL} style={{ color: 'rgba(198,167,94,0.6)', textDecoration: 'none', fontSize: '0.78rem', letterSpacing: '0.1em' }}>
+            Upcoming Events →
+          </a>
           <Link href="/login" style={{ color: 'rgba(198,167,94,0.6)', textDecoration: 'none', fontSize: '0.78rem', letterSpacing: '0.1em' }}>
             Member Portal →
           </Link>
