@@ -8,7 +8,8 @@ export default function ServiceWorkerRegistrar() {
     if (!('serviceWorker' in navigator)) return;
     // The PWA worker precaches member-app routes; it has no place on the
     // public events subdomain.
-    if (window.location.hostname.startsWith('events.')) return;
+    const host = window.location.hostname;
+    if (host.startsWith('events.') || host.startsWith('pastoral.')) return;
 
     // The native app always loads from a live server (no offline/PWA use
     // case — see capacitor.config.ts) and registering the SW here causes

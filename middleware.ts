@@ -22,9 +22,30 @@ const marketingRoutes = ['/', '/join']
 const EVENTS_HOST_PREFIX = 'events.'
 const EVENTS_SITE_PATH = '/events-site'
 
+// pastoral.alignmentchurch.uk is served from app/pastoral-site, but all of
+// its data lives in a separate Supabase project.
+const PASTORAL_HOST_PREFIX = 'pastoral.'
+const PASTORAL_SITE_PATH = '/pastoral-site'
+
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
   const host = request.headers.get('host') ?? ''
+
+  if (host.startsWith(PASTORAL_HOST_PREFIX)) {
+    const url = request.nextUrl.clone()
+    url.pathname = pathname === '/' ? PASTORAL_SITE_PATH : `${PASTORAL_SITE_PATH}${pathname}`
+    const res = NextResponse.rewrite(url)
+    // Sensitive records: never cache, never index, never leak the URL onward.
+    res.headers.set('Cache-Control', 'no-store, max-age=0')
+    res.headers.set('X-Robots-Tag', 'noindex, nofollow')
+    res.headers.set('Referrer-Policy', 'no-referrer')
+    res.headers.set('X-Frame-Options', 'DENY')
+    return res
+  }
+
+  if (pathname.startsWith(PASTORAL_SITE_PATH) && host.endsWith('alignmentchurch.uk')) {
+    return NextResponse.redirect(`https://pastoral.alignmentchurch.uk${pathname.slice(PASTORAL_SITE_PATH.length) || '/'}`, 308)
+  }
 
   if (host.startsWith(EVENTS_HOST_PREFIX)) {
     const url = request.nextUrl.clone()
