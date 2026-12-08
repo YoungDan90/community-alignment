@@ -37,3 +37,38 @@ export const addDaysKey = (key: string, days: number) => {
   const dt = new Date(y, m - 1, d + days);
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
 };
+
+export const fmtBytes = (n: number | null) => {
+  if (!n) return '';
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+};
+
+export const fmtTime = (t: string | null) => (t ? t.slice(0, 5) : '');
+
+/**
+ * Next time a significant date falls on or after `today` (YYYY-MM-DD).
+ * One-off dates return null once passed; yearly ones roll forward
+ * (29 Feb falls on 28 Feb in non-leap years).
+ */
+export function nextOccurrence(eventDate: string, repeatsYearly: boolean, today: string): string | null {
+  if (!repeatsYearly) return eventDate >= today ? eventDate : null;
+  const [ty] = today.split('-').map(Number);
+  const [, m, d] = eventDate.split('-').map(Number);
+  const isLeap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  const on = (y: number) => {
+    const day = m === 2 && d === 29 && !isLeap(y) ? 28 : d;
+    return `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  };
+  const thisYear = on(ty);
+  return thisYear >= today ? thisYear : on(ty + 1);
+}
+
+/** Whole days from today (YYYY-MM-DD) to a date key. */
+export const daysUntil = (key: string, today: string) => {
+  const t = (k: string) => { const [y, m, d] = k.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+  return Math.round((t(key) - t(today)) / 86_400_000);
+};
+
+export const relativeDay = (n: number) => (n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 0 ? `${-n}d ago` : `In ${n} days`);

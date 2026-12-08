@@ -129,3 +129,111 @@ export const MEMBERSHIP_STATUSES = ['visitor', 'attendee', 'member', 'leader'];
 
 export const PERSON_COLUMNS =
   'id, community_profile_id, first_name, last_name, preferred_name, date_of_birth, email, phone, address, household_id, household_role, membership_status, joined_on, emergency_contact_name, emergency_contact_phone, care_lead_id, tags, archived, created_at, updated_at';
+
+// ── files ──
+export type FileCategory = 'care_plan' | 'safeguarding_plan' | 'consent' | 'court' | 'screenshot' | 'correspondence' | 'photo' | 'other';
+
+export const FILE_CATEGORIES: { id: FileCategory; label: string }[] = [
+  { id: 'care_plan', label: 'Care / support plan' },
+  { id: 'safeguarding_plan', label: 'Safeguarding plan' },
+  { id: 'consent', label: 'Consent form' },
+  { id: 'court', label: 'Court / legal document' },
+  { id: 'screenshot', label: 'Screenshot' },
+  { id: 'correspondence', label: 'Letter / correspondence' },
+  { id: 'photo', label: 'Photo' },
+  { id: 'other', label: 'Other' },
+];
+
+export interface CaseFile {
+  id: string;
+  person_id: string;
+  concern_id: string | null;
+  category: FileCategory;
+  title: string;
+  description: string | null;
+  storage_path: string;
+  file_name: string;
+  mime_type: string | null;
+  size_bytes: number | null;
+  uploaded_by: string;
+  uploaded_by_name: string;
+  created_at: string;
+}
+
+export const FILE_BUCKET = 'pastoral-files';
+export const MAX_FILE_BYTES = 25 * 1024 * 1024;
+export const FILE_ACCEPT = 'image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv';
+
+// ── significant dates ──
+export type DateKind = 'court' | 'hospital' | 'bereavement' | 'funeral' | 'anniversary' | 'appointment' | 'release' | 'other';
+
+export const DATE_KINDS: { id: DateKind; label: string }[] = [
+  { id: 'court', label: 'Court / legal' },
+  { id: 'hospital', label: 'Hospital / medical' },
+  { id: 'bereavement', label: 'Bereavement' },
+  { id: 'funeral', label: 'Funeral' },
+  { id: 'anniversary', label: 'Anniversary' },
+  { id: 'appointment', label: 'Appointment' },
+  { id: 'release', label: 'Release / return' },
+  { id: 'other', label: 'Other' },
+];
+
+export interface SignificantDate {
+  id: string;
+  person_id: string;
+  kind: DateKind;
+  title: string;
+  event_date: string;
+  event_time: string | null;
+  repeats_yearly: boolean;
+  notes: string | null;
+  created_by: string;
+  created_by_name: string;
+  created_at: string;
+}
+
+// ── leaders linked to a case ──
+export type LeaderRole = 'lead' | 'involved' | 'informed' | 'reporter';
+
+export const LEADER_ROLES: { id: LeaderRole; label: string; hint: string }[] = [
+  { id: 'lead', label: 'Case lead', hint: 'Responsible for driving the case' },
+  { id: 'involved', label: 'Involved', hint: 'Actively working on it' },
+  { id: 'informed', label: 'Kept informed', hint: 'Needs updates, not actions' },
+  { id: 'reporter', label: 'Raised the concern', hint: 'Noticed or was told' },
+];
+
+export interface ConcernLeader {
+  id: string;
+  concern_id: string;
+  team_user_id: string | null;
+  name: string;
+  role: LeaderRole;
+  contact: string | null;
+  note: string | null;
+  added_by: string;
+  added_by_name: string;
+  created_at: string;
+}
+
+// ── policies ──
+export interface Policy {
+  id: string;
+  slug: string;
+  title: string;
+  body: string;
+  version: number;
+  effective_on: string | null;
+  review_due: string | null;
+  updated_by_name: string | null;
+  updated_at: string;
+  created_at: string;
+}
+
+export interface PolicyAck {
+  id: string;
+  policy_id: string;
+  version: number;
+  user_id: string;
+  user_name: string;
+  acknowledged_at: string;
+}

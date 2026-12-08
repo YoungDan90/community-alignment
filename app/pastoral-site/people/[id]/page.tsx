@@ -7,13 +7,15 @@ import { pastoral } from '@/lib/pastoral/client';
 import { ageOf, displayName, fmtDate, fmtDateTime, initials, todayKey } from '@/lib/pastoral/format';
 import {
   NOTE_KINDS, PERSON_COLUMNS,
-  type AuditRow, type Concern, type Household, type NoteKind, type PastoralNote, type Person, type TeamMember,
+  type AuditRow, type Concern, type Household, type NoteKind, type PastoralNote, type Person, type SignificantDate, type TeamMember,
 } from '@/lib/pastoral/types';
 import { usePastoral } from '@/components/pastoral/PastoralGate';
 import { ConcernForm, PersonBadges, PersonRow, Sheet } from '@/components/pastoral/bits';
 import PersonForm from '@/components/pastoral/PersonForm';
+import FilesPanel from '@/components/pastoral/FilesPanel';
+import DatesPanel from '@/components/pastoral/DatesPanel';
 
-type Tab = 'notes' | 'safeguarding' | 'details' | 'history';
+type Tab = 'notes' | 'safeguarding' | 'dates' | 'files' | 'details' | 'history';
 
 export default function PersonPage() {
   const { id } = useParams<{ id: string }>();
@@ -28,6 +30,8 @@ export default function PersonPage() {
   const [notes, setNotes] = useState<PastoralNote[]>([]);
   const [concerns, setConcerns] = useState<Concern[]>([]);
   const [history, setHistory] = useState<AuditRow[] | null>(null);
+  const [dates, setDates] = useState<SignificantDate[]>([]);
+  const [fileCount, setFileCount] = useState(0);
   const [tab, setTab] = useState<Tab>('notes');
   const [editing, setEditing] = useState(false);
   const [raising, setRaising] = useState(false);
@@ -38,7 +42,7 @@ export default function PersonPage() {
     const { data: p } = await sb.from('people').select(PERSON_COLUMNS).eq('id', id).maybeSingle();
     if (!p) { setMissing(true); return; }
     const person = p as Person;
-    const [n, c, h, t, hm] = await Promise.all([
+    const [n, c, h, t, hm, dt, fc] = await Promise.all([
       sb.from('pastoral_notes').select('*').eq('person_id', id).order('created_at', { ascending: false }),
       sb.from('safeguarding_concerns').select('*').eq('person_id', id).order('reported_on', { ascending: false }),
       sb.from('households').select('id, name, address').order('name'),
@@ -46,6 +50,8 @@ export default function PersonPage() {
       person.household_id
         ? sb.from('people').select(PERSON_COLUMNS).eq('household_id', person.household_id).neq('id', id)
         : Promise.resolve({ data: [] }),
+      sb.from('significant_dates').select('*').eq('person_id', id),
+      sb.from('case_files').select('id', { count: 'exact', head: true }).eq('person_id', id),
     ]);
     setPerson(person);
     setNotes((n.data as PastoralNote[]) ?? []);
@@ -55,6 +61,8 @@ export default function PersonPage() {
     setHousehold(all.find((x) => x.id === person.household_id) ?? null);
     setTeam((t.data as TeamMember[]) ?? []);
     setHouseholdPeople((hm.data as Person[]) ?? []);
+    setDates((dt.data as SignificantDate[]) ?? []);
+    setFileCount(fc.count ?? 0);
   }, [id]);
 
   useEffect(() => {
@@ -86,7 +94,10 @@ export default function PersonPage() {
 
   return (
     <div className="pf-page">
-      <Link href="/people" className="pf-btn pf-btn--quiet pf-btn--sm" style={{ marginBottom: 14 }}>← People</Link>
+      <div className="pp-head-row" style={{ marginBottom: 14 }}>
+        <Link href="/people" className="pf-btn pf-btn--quiet pf-btn--sm">← People</Link>
+        <Link href={`/export?people=${person.id}`} className="pf-btn pf-btn--quiet pf-btn--sm">Export…</Link>
+      </div>
 
       <div className="pp-profile-head">
         <span className="pp-avatar pp-avatar--lg" aria-hidden="true">{initials(person)}</span>
@@ -113,6 +124,8 @@ export default function PersonPage() {
         {([
           ['notes', `Notes (${notes.length})`],
           ['safeguarding', `Safeguarding (${concerns.length})`],
+          ['dates', `Dates (${dates.length})`],
+          ['files', `Files${fileCount ? ` (${fileCount})` : ''}`],
           ['details', 'Details'],
           ...(isAdmin ? [['history', 'History']] : []),
         ] as [Tab, string][]).map(([t, label]) => (
@@ -156,6 +169,13 @@ export default function PersonPage() {
             </div>
           )}
         </>
+      )}
+
+      {tab === 'dates' && <DatesPanel personId={person.id} dates={dates} onChange={setDates} />}
+
+      {tab === 'files' && (
+        <FilesPanel personId={person.id} onCount={setFileCount}
+          concernTitles={Object.fromEntries(concerns.map((c) => [c.id, c.title]))} />
       )}
 
       {tab === 'details' && (
@@ -209,6 +229,8 @@ export default function PersonPage() {
                   <span>{describeAudit(h)}</span>
                   <span>{fmtDateTime(h.at)}</span>
                 </div>
+                {h.action === 'download' && h.changes && <p className="pp-diff">{String((h.changes as Record<string, unknown>).file ?? '')}</p>}
+                {h.action === 'export' && h.changes && <p className="pp-diff">{String((h.changes as Record<string, unknown>).scope ?? '')}</p>}
                 {h.action === 'update' && h.changes && (
                   <p className="pp-diff">Changed: {Object.keys(h.changes).join(', ').replace(/_/g, ' ')}</p>
                 )}
@@ -231,8 +253,10 @@ function describeAudit(h: AuditRow) {
   const what: Record<string, string> = {
     people: 'profile', pastoral_notes: 'a note', safeguarding_concerns: 'a safeguarding concern',
     safeguarding_entries: 'a safeguarding update', households: 'household',
+    case_files: 'a file', significant_dates: 'a significant date', concern_leaders: 'a case leader link',
   };
-  const verb: Record<string, string> = { view: 'viewed', insert: 'added', update: 'edited', delete: 'deleted' };
+  const verb: Record<string, string> = { view: 'viewed', insert: 'added', update: 'edited', delete: 'deleted', export: 'exported', download: 'opened' };
+  if (h.action === 'export') return 'exported this person’s records';
   return `${verb[h.action] ?? h.action} ${what[h.table_name] ?? h.table_name}`;
 }
 

@@ -8,6 +8,8 @@ const NAV = [
   { href: '/', label: 'Home', icon: '⌂' },
   { href: '/people', label: 'People', icon: '◉' },
   { href: '/safeguarding', label: 'Safeguarding', icon: '◆' },
+  { href: '/dates', label: 'Dates', icon: '◈' },
+  { href: '/policies', label: 'Policies', icon: '§' },
 ];
 
 // The subdomain is rewritten onto /pastoral-site, but locally the folder
@@ -43,7 +45,10 @@ export default function PastoralShell({ children }: { children: React.ReactNode 
         <header className="pf-topbar">
           <div className="pf-topbar-inner">
             <Link href="/" className="pf-brand" style={{ padding: 0 }}><b style={{ fontSize: '1.15rem' }}>Alignment</b><span style={{ fontSize: '1.15rem' }}>Pastoral</span></Link>
-            <button onClick={signOut} className="pf-btn pf-btn--quiet pf-btn--sm">Sign out</button>
+            <span className="pp-actions" style={{ flexWrap: 'nowrap' }}>
+              {isAdmin && <Link href="/team" className="pf-btn pf-btn--quiet pf-btn--sm">Team</Link>}
+              <button onClick={signOut} className="pf-btn pf-btn--quiet pf-btn--sm">Sign out</button>
+            </span>
           </div>
         </header>
         <main className="pf-content">{children}</main>
@@ -51,7 +56,7 @@ export default function PastoralShell({ children }: { children: React.ReactNode 
 
       <nav className="pf-bottomnav" aria-label="Primary">
         <div className="pf-bottomnav-inner">
-          {items.map((i) => (
+          {NAV.map((i) => (
             <Link key={i.href} href={i.href} className="pf-tab" aria-current={active(i.href) ? 'page' : undefined}>
               <span className="pf-tab-icon" aria-hidden="true">{i.icon}</span>{i.label}
             </Link>

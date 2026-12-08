@@ -5,15 +5,18 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { pastoral } from '@/lib/pastoral/client';
 import { displayName, fmtDate } from '@/lib/pastoral/format';
-import { CONCERN_STATUSES, PERSON_COLUMNS, type Concern, type ConcernStatus, type Person } from '@/lib/pastoral/types';
+import { CONCERN_STATUSES, PERSON_COLUMNS, type Concern, type ConcernLeader, type ConcernStatus, type Person } from '@/lib/pastoral/types';
+import { usePastoral } from '@/components/pastoral/PastoralGate';
 import { ConcernForm, Sheet } from '@/components/pastoral/bits';
 
 type ConcernWithPerson = Concern & { people: Pick<Person, 'first_name' | 'last_name' | 'preferred_name'> | null };
-type Filter = 'active' | ConcernStatus | 'all';
+type Filter = 'active' | 'mine' | ConcernStatus | 'all';
 
 export default function SafeguardingPage() {
   const router = useRouter();
   const params = useSearchParams();
+  const { me } = usePastoral();
+  const [leaders, setLeaders] = useState<ConcernLeader[]>([]);
   const [concerns, setConcerns] = useState<ConcernWithPerson[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [loading, setLoading] = useState(true);
@@ -23,19 +26,28 @@ export default function SafeguardingPage() {
   useEffect(() => {
     (async () => {
       const sb = pastoral();
-      const [c, p] = await Promise.all([
+      const [c, p, l] = await Promise.all([
         sb.from('safeguarding_concerns').select('*, people(first_name, last_name, preferred_name)').order('reported_on', { ascending: false }),
         sb.from('people').select(PERSON_COLUMNS).eq('archived', false).order('first_name'),
+        sb.from('concern_leaders').select('*'),
       ]);
+      setLeaders((l.data as ConcernLeader[]) ?? []);
       setConcerns((c.data as ConcernWithPerson[]) ?? []);
       setPeople((p.data as Person[]) ?? []);
       setLoading(false);
     })();
   }, []);
 
+  const mine = useMemo(() => new Set(leaders.filter((l) => l.team_user_id === me.user_id).map((l) => l.concern_id)), [leaders, me.user_id]);
+  const leadOf = (id: string) => leaders.find((l) => l.concern_id === id && l.role === 'lead')?.name;
+
   const shown = useMemo(
-    () => concerns.filter((c) => (filter === 'all' ? true : filter === 'active' ? c.status !== 'closed' : c.status === filter)),
-    [concerns, filter],
+    () => concerns.filter((c) => (
+      filter === 'all' ? true
+        : filter === 'active' ? c.status !== 'closed'
+        : filter === 'mine' ? mine.has(c.id) && c.status !== 'closed'
+        : c.status === filter)),
+    [concerns, filter, mine],
   );
 
   return (
@@ -50,9 +62,9 @@ export default function SafeguardingPage() {
       </div>
 
       <div className="pf-tabs" role="group" aria-label="Status" style={{ flexWrap: 'nowrap', overflowX: 'auto', scrollbarWidth: 'none' }}>
-        {([['active', 'Active'], ...CONCERN_STATUSES.map((s) => [s.id, s.label]), ['all', 'All']] as [Filter, string][]).map(([id, label]) => (
+        {([['active', 'Active'], ['mine', 'Linked to me'], ...CONCERN_STATUSES.map((s) => [s.id, s.label]), ['all', 'All']] as [Filter, string][]).map(([id, label]) => (
           <button key={id} className="pf-tabbtn" style={{ flexShrink: 0 }} aria-pressed={filter === id} onClick={() => setFilter(id)}>
-            {label}{id === 'active' ? ` (${concerns.filter((c) => c.status !== 'closed').length})` : ''}
+            {label}{id === 'active' ? ` (${concerns.filter((c) => c.status !== 'closed').length})` : id === 'mine' ? ` (${concerns.filter((c) => mine.has(c.id) && c.status !== 'closed').length})` : ''}
           </button>
         ))}
       </div>
@@ -68,9 +80,10 @@ export default function SafeguardingPage() {
               <div className="pp-person-main">
                 <p className="pp-person-name">{c.title}</p>
                 <p className="pp-person-sub">
-                  {[c.people ? displayName(c.people) : 'Unknown', c.category, `raised ${fmtDate(c.reported_on)}`].filter(Boolean).join(' · ')}
+                  {[c.people ? displayName(c.people) : 'Unknown', c.category, `raised ${fmtDate(c.reported_on)}`, leadOf(c.id) ? `lead: ${leadOf(c.id)}` : null].filter(Boolean).join(' · ')}
                 </p>
               </div>
+              {mine.has(c.id) && <span className="pp-badge pp-badge--gold">You</span>}
               <span className={`pp-badge ${c.status === 'closed' ? 'pp-badge--ok' : 'pp-badge--sg'}`}>{c.status}</span>
             </Link>
           ))}

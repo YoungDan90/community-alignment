@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { pastoral } from '@/lib/pastoral/client';
-import { addDaysKey, displayName, fmtDate, todayKey } from '@/lib/pastoral/format';
-import type { Concern, PastoralNote, Person } from '@/lib/pastoral/types';
+import { addDaysKey, daysUntil, displayName, fmtDate, nextOccurrence, relativeDay, todayKey } from '@/lib/pastoral/format';
+import type { Concern, ConcernLeader, PastoralNote, Person, Policy, PolicyAck, SignificantDate } from '@/lib/pastoral/types';
+import { kindLabel } from '@/components/pastoral/DatesPanel';
 import { usePastoral } from '@/components/pastoral/PastoralGate';
 
 type PersonName = Pick<Person, 'first_name' | 'last_name' | 'preferred_name'>;
@@ -18,25 +19,36 @@ export default function PastoralHome() {
   const [recent, setRecent] = useState<NoteWithPerson[]>([]);
   const [peopleCount, setPeopleCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [dates, setDates] = useState<(SignificantDate & { people: PersonName | null })[]>([]);
+  const [unread, setUnread] = useState<Policy[]>([]);
+  const [mine, setMine] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     (async () => {
       const sb = pastoral();
       const personEmbed = 'people(first_name, last_name, preferred_name)';
-      const [f, c, r, p] = await Promise.all([
+      const [f, c, r, p, d, pol, ack, lead] = await Promise.all([
         sb.from('pastoral_notes').select(`*, ${personEmbed}`).eq('follow_up_done', false).not('follow_up_on', 'is', null)
           .lte('follow_up_on', addDaysKey(todayKey(), 7)).order('follow_up_on').limit(30),
         sb.from('safeguarding_concerns').select(`*, ${personEmbed}`).neq('status', 'closed').order('updated_at', { ascending: false }),
         sb.from('pastoral_notes').select(`*, ${personEmbed}`).order('created_at', { ascending: false }).limit(8),
         sb.from('people').select('id', { count: 'exact', head: true }).eq('archived', false),
+        sb.from('significant_dates').select(`*, ${personEmbed}`),
+        sb.from('policies').select('*'),
+        sb.from('policy_acknowledgements').select('*').eq('user_id', me.user_id),
+        sb.from('concern_leaders').select('concern_id').eq('team_user_id', me.user_id),
       ]);
+      const acked = new Set(((ack.data as PolicyAck[]) ?? []).map((a) => `${a.policy_id}:${a.version}`));
+      setUnread(((pol.data as Policy[]) ?? []).filter((x) => !acked.has(`${x.id}:${x.version}`)));
+      setDates((d.data as (SignificantDate & { people: PersonName | null })[]) ?? []);
+      setMine(new Set(((lead.data as Pick<ConcernLeader, 'concern_id'>[]) ?? []).map((l) => l.concern_id)));
       setFollowUps((f.data as NoteWithPerson[]) ?? []);
       setConcerns((c.data as ConcernWithPerson[]) ?? []);
       setRecent((r.data as NoteWithPerson[]) ?? []);
       setPeopleCount(p.count ?? 0);
       setLoading(false);
     })();
-  }, []);
+  }, [me.user_id]);
 
   const markDone = async (id: string) => {
     setFollowUps((prev) => prev.filter((n) => n.id !== id));
@@ -44,6 +56,11 @@ export default function PastoralHome() {
   };
 
   const today = todayKey();
+  const soon = dates
+    .map((d) => ({ d, when: nextOccurrence(d.event_date, d.repeats_yearly, today) }))
+    .filter((x): x is { d: typeof x.d; when: string } => !!x.when && daysUntil(x.when, today) <= 30)
+    .sort((a, b) => a.when.localeCompare(b.when))
+    .slice(0, 6);
   const firstName = me.display_name?.trim() || '';
 
   if (loading) {
@@ -63,6 +80,13 @@ export default function PastoralHome() {
         <p className="pf-sub">{peopleCount} people in your care · everything here is confidential.</p>
       </div>
 
+      {unread.length > 0 && (
+        <Link href={`/policies/${unread[0].slug}`} className="pp-alert" style={{ textDecoration: 'none', marginBottom: 20 }}>
+          <span aria-hidden="true">§</span>
+          <span><strong>Please read and acknowledge:</strong> {unread.map((u) => u.title).join(', ')}. It takes a couple of minutes and helps keep people&rsquo;s information safe.</span>
+        </Link>
+      )}
+
       <div className="pp-actions" style={{ marginBottom: 24 }}>
         <Link href="/people" className="pf-btn">Find a person</Link>
         <Link href="/safeguarding?new=1" className="pf-btn pf-btn--ghost">Record a concern</Link>
@@ -79,9 +103,34 @@ export default function PastoralHome() {
                   <p className="pp-person-name">{c.title}</p>
                   <p className="pp-person-sub">{c.people ? displayName(c.people) : 'Unknown'} · raised {fmtDate(c.reported_on)}</p>
                 </div>
+                {mine.has(c.id) && <span className="pp-badge pp-badge--gold">You</span>}
                 <span className="pp-badge pp-badge--sg">{c.status}</span>
               </Link>
             ))}
+          </div>
+        </section>
+      )}
+
+      {soon.length > 0 && (
+        <section className="pp-section" aria-labelledby="pp-dates">
+          <p className="pf-card-label" id="pp-dates">Significant dates coming up</p>
+          <div className="pp-stack">
+            {soon.map(({ d, when }) => {
+              const n = daysUntil(when, today);
+              return (
+                <Link key={d.id} href={`/people/${d.person_id}`} className="pp-person">
+                  <div className="pp-datebox" aria-hidden="true">
+                    <b>{new Date(`${when}T12:00:00`).getDate()}</b>
+                    <span>{new Date(`${when}T12:00:00`).toLocaleDateString('en-GB', { month: 'short' })}</span>
+                  </div>
+                  <div className="pp-person-main">
+                    <p className="pp-person-name">{d.title}</p>
+                    <p className="pp-person-sub">{d.people ? displayName(d.people) : 'Unknown'} · {kindLabel(d.kind)} · {fmtDate(when)}</p>
+                  </div>
+                  <span className={`pp-badge ${n <= 3 ? 'pp-badge--sg' : 'pp-badge--gold'}`}>{relativeDay(n)}</span>
+                </Link>
+              );
+            })}
           </div>
         </section>
       )}

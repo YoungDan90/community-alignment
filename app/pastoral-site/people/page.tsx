@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { pastoral } from '@/lib/pastoral/client';
-import { displayName, isUnder18 } from '@/lib/pastoral/format';
+import { ageOf, displayName, initials, isUnder18 } from '@/lib/pastoral/format';
 import { PERSON_COLUMNS, type Household, type Person, type TeamMember } from '@/lib/pastoral/types';
 import { usePastoral } from '@/components/pastoral/PastoralGate';
-import { PersonRow, Sheet } from '@/components/pastoral/bits';
+import { PersonBadges, PersonRow, Sheet } from '@/components/pastoral/bits';
 import PersonForm from '@/components/pastoral/PersonForm';
 
 type Filter = 'all' | 'members' | 'visitors' | 'minors' | 'mine' | 'concerns' | 'archived';
@@ -33,6 +33,8 @@ export default function PeoplePage() {
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const [toast, setToast] = useState('');
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
 
   const load = async () => {
     const sb = pastoral();
@@ -85,6 +87,9 @@ export default function PeoplePage() {
         </div>
         <div className="pp-actions">
           <button className="pf-btn pf-btn--sm" onClick={() => setAdding(true)}>+ Add person</button>
+          <button className="pf-btn pf-btn--quiet pf-btn--sm" aria-pressed={selecting} onClick={() => { setSelecting((v) => !v); setSelected([]); }}>
+            {selecting ? 'Done selecting' : 'Select to export'}
+          </button>
           <button className="pf-btn pf-btn--quiet pf-btn--sm" onClick={runImport} disabled={importing}>
             {importing ? 'Importing…' : 'Import from community app'}
           </button>
@@ -115,9 +120,35 @@ export default function PeoplePage() {
       ) : (
         <>
           <p className="pp-muted" style={{ margin: '0 0 8px' }}>{shown.length} {shown.length === 1 ? 'person' : 'people'}</p>
+          {selecting && (
+            <p className="pp-muted" style={{ margin: '0 0 8px' }}>
+              Tick the people to include.{' '}
+              <button className="pp-linkbtn" onClick={() => setSelected(shown.map((p) => p.id))}>Select all {shown.length}</button>
+              {selected.length > 0 && <> · <button className="pp-linkbtn" onClick={() => setSelected([])}>Clear</button></>}
+            </p>
+          )}
           <div className="pp-stack">
-            {shown.map((p) => <PersonRow key={p.id} person={p} hasOpenConcern={openConcernIds.has(p.id)} />)}
+            {shown.map((p) => selecting ? (
+              <label key={p.id} className={`pp-person pp-person--select${selected.includes(p.id) ? ' is-selected' : ''}`}>
+                <input type="checkbox" checked={selected.includes(p.id)}
+                  onChange={(e) => setSelected((cur) => e.target.checked ? [...cur, p.id] : cur.filter((x) => x !== p.id))} />
+                <span className="pp-avatar" aria-hidden="true">{initials(p)}</span>
+                <div className="pp-person-main">
+                  <p className="pp-person-name">{displayName(p)}</p>
+                  <p className="pp-person-sub">{[p.membership_status, ageOf(p.date_of_birth) !== null ? `${ageOf(p.date_of_birth)} yrs` : null].filter(Boolean).join(' · ')}</p>
+                </div>
+                <PersonBadges person={p} hasOpenConcern={openConcernIds.has(p.id)} />
+              </label>
+            ) : (
+              <PersonRow key={p.id} person={p} hasOpenConcern={openConcernIds.has(p.id)} />
+            ))}
           </div>
+          {selecting && selected.length > 0 && (
+            <div className="pp-selectbar" role="region" aria-label="Selection">
+              <span>{selected.length} selected</span>
+              <button className="pf-btn pf-btn--sm" onClick={() => router.push(`/export?people=${selected.join(',')}`)}>Export {selected.length === 1 ? 'record' : 'records'}…</button>
+            </div>
+          )}
         </>
       )}
 

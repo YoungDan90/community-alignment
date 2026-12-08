@@ -7,8 +7,10 @@ import { pastoral } from '@/lib/pastoral/client';
 import { displayName, fmtDate, fmtDateTime, todayKey } from '@/lib/pastoral/format';
 import {
   AGENCIES, CONCERN_CATEGORIES, CONCERN_STATUSES, ENTRY_KINDS,
-  type Concern, type ConcernEntry, type ConcernStatus, type EntryKind, type Person,
+  type Concern, type ConcernEntry, type ConcernLeader, type ConcernStatus, type EntryKind, type Person, type TeamMember,
 } from '@/lib/pastoral/types';
+import FilesPanel from '@/components/pastoral/FilesPanel';
+import LeadersPanel from '@/components/pastoral/LeadersPanel';
 
 type ConcernWithPerson = Concern & { people: Pick<Person, 'id' | 'first_name' | 'last_name' | 'preferred_name'> | null };
 
@@ -16,18 +18,24 @@ export default function ConcernPage() {
   const { id } = useParams<{ id: string }>();
   const [concern, setConcern] = useState<ConcernWithPerson | null>(null);
   const [entries, setEntries] = useState<ConcernEntry[]>([]);
+  const [leaders, setLeaders] = useState<ConcernLeader[]>([]);
+  const [team, setTeam] = useState<TeamMember[]>([]);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     const sb = pastoral();
-    const [c, e] = await Promise.all([
+    const [c, e, l, t] = await Promise.all([
       sb.from('safeguarding_concerns').select('*, people(id, first_name, last_name, preferred_name)').eq('id', id).maybeSingle(),
       sb.from('safeguarding_entries').select('*').eq('concern_id', id).order('occurred_on').order('created_at'),
+      sb.from('concern_leaders').select('*').eq('concern_id', id).order('created_at'),
+      sb.from('team_members').select('*'),
     ]);
     if (!c.data) { setMissing(true); return; }
     setConcern(c.data as ConcernWithPerson);
     setEntries((e.data as ConcernEntry[]) ?? []);
+    setLeaders((l.data as ConcernLeader[]) ?? []);
+    setTeam((t.data as TeamMember[]) ?? []);
     if (c.data.person_id) pastoral().rpc('log_profile_view', { p_person_id: c.data.person_id });
   }, [id]);
 
@@ -47,7 +55,10 @@ export default function ConcernPage() {
 
   return (
     <div className="pf-page">
-      <Link href="/safeguarding" className="pf-btn pf-btn--quiet pf-btn--sm" style={{ marginBottom: 14 }}>← Safeguarding</Link>
+      <div className="pp-head-row" style={{ marginBottom: 14 }}>
+        <Link href="/safeguarding" className="pf-btn pf-btn--quiet pf-btn--sm">← Safeguarding</Link>
+        <Link href={`/export?concern=${concern.id}`} className="pf-btn pf-btn--quiet pf-btn--sm">Export case…</Link>
+      </div>
 
       <div className="pf-head">
         <p className="pf-eyebrow">Safeguarding concern</p>
@@ -78,6 +89,8 @@ export default function ConcernPage() {
       </div>
       {error && <p className="pp-error" role="alert">{error}</p>}
 
+      <LeadersPanel concernId={concern.id} leaders={leaders} team={team} onChange={setLeaders} />
+
       <p className="pf-card-label">Original account</p>
       <div className="pp-original">
         <p className="pp-entry-body">{concern.description}</p>
@@ -101,7 +114,11 @@ export default function ConcernPage() {
         </ol>
       )}
 
+      <p className="pf-card-label">Add to the timeline</p>
       <EntryComposer concernId={concern.id} onAdded={(e) => setEntries((prev) => [...prev, e].sort((a, b) => (a.occurred_on + a.created_at).localeCompare(b.occurred_on + b.created_at)))} />
+
+      <p className="pf-card-label" style={{ marginTop: 28 }}>Files &amp; screenshots</p>
+      {concern.people && <FilesPanel personId={concern.people.id} concernId={concern.id} />}
     </div>
   );
 }
@@ -130,7 +147,6 @@ function EntryComposer({ concernId, onAdded }: { concernId: string; onAdded: (e:
 
   return (
     <form onSubmit={save} className="pf-card pf-card--accent">
-      <p className="pf-card-label">Add to the timeline</p>
       <div className="pp-grid2">
         <div>
           <label className="pf-label" htmlFor="sg-kind">Type</label>
