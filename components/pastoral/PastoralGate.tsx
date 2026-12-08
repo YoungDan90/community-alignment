@@ -147,6 +147,23 @@ function LoginStep({ notice, onDone }: { notice: string; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  const canPasskey = typeof window !== 'undefined' && 'PublicKeyCredential' in window;
+
+  // A passkey replaces the emailed code only; the authenticator step that
+  // unlocks the data (aal2) still follows.
+  const passkeySignIn = async () => {
+    setBusy(true); setError('');
+    try {
+      const { error: err } = await pastoral().auth.signInWithPasskey();
+      if (err) { setError('That passkey didn’t work. Use the email code instead, or try again.'); setBusy(false); return; }
+      setBusy(false);
+      onDone();
+    } catch {
+      setBusy(false);
+      setError('Passkey sign-in was cancelled or isn’t available here. Use the email code instead.');
+    }
+  };
+
   const sendCode = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setError('');
@@ -192,6 +209,13 @@ function LoginStep({ notice, onDone }: { notice: string; onDone: () => void }) {
         <input id="pp-email" className="pf-input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
       </div>
       <button className="pf-btn" style={{ width: '100%' }} disabled={busy}>{busy ? 'Sending…' : 'Email me a code'}</button>
+      {canPasskey && (
+        <>
+          <p className="pp-muted" style={{ textAlign: 'center', margin: '14px 0 8px' }}>or</p>
+          <button type="button" className="pf-btn pf-btn--ghost" style={{ width: '100%' }} disabled={busy} onClick={passkeySignIn}>Sign in with a passkey</button>
+          <p className="pp-muted" style={{ margin: '8px 0 0', fontSize: 12 }}>You&rsquo;ll still be asked for your authenticator code next.</p>
+        </>
+      )}
     </form>
   );
 }

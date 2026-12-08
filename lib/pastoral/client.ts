@@ -15,6 +15,8 @@ export function pastoral(): SupabaseClient {
     client = createBrowserClient(
       process.env.NEXT_PUBLIC_PASTORAL_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_PASTORAL_SUPABASE_ANON_KEY!,
+      // Passkeys are experimental in Supabase Auth and must be opted into.
+      { auth: { experimental: { passkey: true } } },
     );
   }
   return client;
