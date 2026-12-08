@@ -17,10 +17,10 @@ const NAV = [
 const strip = (p: string) => p.replace(/^\/pastoral-site/, '') || '/';
 
 export default function PastoralShell({ children }: { children: React.ReactNode }) {
-  const { me, isAdmin, canSafeguard, signOut } = usePastoral();
+  const { me, isAdmin, isDsl, canSafeguard, signOut } = usePastoral();
   const path = strip(usePathname());
   const primary = NAV.filter((i) => canSafeguard || i.href !== '/safeguarding');
-  const items = [...primary, { href: '/search', label: 'Search', icon: '⌕' }, ...(isAdmin ? [{ href: '/team', label: 'Team', icon: '✦' }] : [])];
+  const items = [...primary, { href: '/search', label: 'Search', icon: '⌕' }, ...(isAdmin || isDsl ? [{ href: '/admin', label: 'Admin', icon: '✦' }] : [])];
   const active = (href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
 
   return (
@@ -48,7 +48,7 @@ export default function PastoralShell({ children }: { children: React.ReactNode 
             <Link href="/" className="pf-brand" style={{ padding: 0 }}><b style={{ fontSize: '1.15rem' }}>Alignment</b><span style={{ fontSize: '1.15rem' }}>Pastoral</span></Link>
             <span className="pp-actions" style={{ flexWrap: 'nowrap' }}>
               <Link href="/search" className="pf-btn pf-btn--quiet pf-btn--sm" aria-label="Search">⌕</Link>
-              {isAdmin && <Link href="/team" className="pf-btn pf-btn--quiet pf-btn--sm">Team</Link>}
+              {(isAdmin || isDsl) && <Link href="/admin" className="pf-btn pf-btn--quiet pf-btn--sm">Admin</Link>}
               <button onClick={signOut} className="pf-btn pf-btn--quiet pf-btn--sm">Sign out</button>
             </span>
           </div>

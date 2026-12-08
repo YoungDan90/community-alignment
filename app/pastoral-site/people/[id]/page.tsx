@@ -7,16 +7,16 @@ import { pastoral } from '@/lib/pastoral/client';
 import { ageOf, daysSince, displayName, fmtDate, fmtDateTime, initials, todayKey } from '@/lib/pastoral/format';
 import {
   NOTE_KINDS, PERSON_COLUMNS, membershipLabel,
-  type AuditRow, type Concern, type Household, type NoteKind, type PastoralNote, type Person, type SignificantDate, type TeamMember,
-} from '@/lib/pastoral/types';
+  type AuditRow, type Concern, type Household, type NoteKind, type PastoralNote, type Person, type SignificantDate, type TeamMember, type PersonCheck } from '@/lib/pastoral/types';
 import { usePastoral } from '@/components/pastoral/PastoralGate';
 import { ConcernForm, PersonBadges, PersonRow, Sheet } from '@/components/pastoral/bits';
 import PersonForm from '@/components/pastoral/PersonForm';
 import FilesPanel from '@/components/pastoral/FilesPanel';
 import DatesPanel from '@/components/pastoral/DatesPanel';
+import ChecksPanel from '@/components/pastoral/ChecksPanel';
 import MembershipPanel from '@/components/pastoral/MembershipPanel';
 
-type Tab = 'notes' | 'safeguarding' | 'dates' | 'files' | 'membership' | 'details' | 'history';
+type Tab = 'notes' | 'safeguarding' | 'dates' | 'checks' | 'files' | 'membership' | 'details' | 'history';
 const CONTACT_KINDS = ['visit', 'call', 'message', 'meeting'];
 
 export default function PersonPage() {
@@ -34,6 +34,7 @@ export default function PersonPage() {
   const [flagged, setFlagged] = useState(false);
   const [history, setHistory] = useState<AuditRow[] | null>(null);
   const [dates, setDates] = useState<SignificantDate[]>([]);
+  const [checks, setChecks] = useState<PersonCheck[]>([]);
   const [fileCount, setFileCount] = useState(0);
   const [tab, setTab] = useState<Tab>('notes');
   const [editing, setEditing] = useState(false);
@@ -45,7 +46,7 @@ export default function PersonPage() {
     const { data: p } = await sb.from('people').select(PERSON_COLUMNS).eq('id', id).maybeSingle();
     if (!p) { setMissing(true); return; }
     const person = p as Person;
-    const [n, c, h, t, hm, dt, fc, fl] = await Promise.all([
+    const [n, c, h, t, hm, dt, fc, fl, ck] = await Promise.all([
       sb.from('pastoral_notes').select('*').eq('person_id', id).order('created_at', { ascending: false }),
       canSafeguard ? sb.from('safeguarding_concerns').select('*').eq('person_id', id).order('reported_on', { ascending: false }) : Promise.resolve({ data: [] }),
       sb.from('households').select('id, name, address').order('name'),
@@ -56,6 +57,7 @@ export default function PersonPage() {
       sb.from('significant_dates').select('*').eq('person_id', id),
       canSafeguard ? sb.from('case_files').select('id', { count: 'exact', head: true }).eq('person_id', id) : Promise.resolve({ count: 0 }),
       sb.rpc('open_concern_person_ids'),
+      sb.from('person_checks').select('*').eq('person_id', id).order('expires_on', { nullsFirst: false }),
     ]);
     setPerson(person);
     setNotes((n.data as PastoralNote[]) ?? []);
@@ -66,6 +68,7 @@ export default function PersonPage() {
     setTeam((t.data as TeamMember[]) ?? []);
     setHouseholdPeople((hm.data as Person[]) ?? []);
     setDates((dt.data as SignificantDate[]) ?? []);
+    setChecks((ck.data as PersonCheck[]) ?? []);
     setFileCount(fc.count ?? 0);
     setFlagged(((fl.data as string[] | null) ?? []).includes(id));
   }, [id, canSafeguard]);
@@ -104,6 +107,7 @@ export default function PersonPage() {
     ['notes', `Notes (${notes.length})`],
     ...(canSafeguard ? [['safeguarding', `Safeguarding (${concerns.length})`] as [Tab, string]] : []),
     ['dates', `Dates (${dates.length})`],
+    ['checks', `Checks${checks.length ? ` (${checks.length})` : ''}`],
     ...(canSafeguard ? [['files', `Files${fileCount ? ` (${fileCount})` : ''}`] as [Tab, string]] : []),
     ['membership', 'Membership'],
     ['details', 'Details'],
@@ -190,6 +194,7 @@ export default function PersonPage() {
         </>
       )}
 
+      {tab === 'checks' && <ChecksPanel personId={person.id} checks={checks} onChange={setChecks} />}
       {tab === 'dates' && <DatesPanel personId={person.id} dates={dates} onChange={setDates} />}
 
       {tab === 'files' && canSafeguard && (

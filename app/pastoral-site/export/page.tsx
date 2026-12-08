@@ -5,6 +5,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { pastoral } from '@/lib/pastoral/client';
 import { ageOf, displayName, fmtBytes, fmtDate, fmtDateTime, fmtTime } from '@/lib/pastoral/format';
+import { zipSync, strToU8 } from 'fflate';
 import { isImage, signedUrls } from '@/lib/pastoral/files';
 import { loadReport, type ReportOptions, type ReportPerson } from '@/lib/pastoral/report';
 import { DATE_KINDS, ENTRY_KINDS, FILE_CATEGORIES, LEADER_ROLES, type CaseFile, type Person } from '@/lib/pastoral/types';
@@ -90,6 +91,38 @@ function ExportInner() {
 
   const print = async () => { await logExport('Report printed / saved as PDF'); window.print(); };
 
+  const [zipping, setZipping] = useState(false);
+  const downloadZip = async () => {
+    setZipping(true); setError('');
+    try {
+      await logExport('Attachments downloaded as ZIP');
+      const all = data.flatMap((r) => [...r.files, ...r.concerns.flatMap((c) => c.files)].map((f) => ({ f, who: displayName(r.person) })));
+      const signed = await signedUrls(all.map((x) => x.f.storage_path), 600);
+      const entries: Record<string, Uint8Array> = {};
+      const used = new Set<string>();
+      for (const { f, who } of all) {
+        const url = signed[f.storage_path];
+        if (!url) continue;
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        let name = `${who.replace(/[\\/:*?"<>|]/g, '_')}/${f.file_name.replace(/[\\/:*?"<>|]/g, '_')}`;
+        for (let n = 2; used.has(name); n++) name = name.replace(/(\.[^./]+)?$/, ` (${n})$1`);
+        used.add(name);
+        entries[name] = new Uint8Array(await res.arrayBuffer());
+      }
+      entries['README.txt'] = strToU8(`Confidential — pastoral & safeguarding attachments.\nPrepared by ${me.display_name || me.email} on ${new Date().toISOString().slice(0, 10)}.\nScope: ${scopeText}\n${Object.keys(entries).length} file(s).`);
+      const blob = new Blob([zipSync(entries, { level: 0 }) as BlobPart], { type: 'application/zip' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `pastoral-attachments-${new Date().toISOString().slice(0, 10)}.zip`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } catch {
+      setError('Couldn’t build the ZIP — please try again.');
+    }
+    setZipping(false);
+  };
+
   const downloadJson = async () => {
     await logExport('Data downloaded as JSON');
     const payload = {
@@ -158,6 +191,9 @@ function ExportInner() {
       <div className="pp-head-row no-print" style={{ marginBottom: 16 }}>
         <button className="pf-btn pf-btn--quiet pf-btn--sm" onClick={() => setStage('options')}>← Change options</button>
         <span className="pp-actions">
+          {opts.files && data.some((r) => r.files.length || r.concerns.some((c) => c.files.length)) && (
+            <button className="pf-btn pf-btn--ghost pf-btn--sm" onClick={downloadZip} disabled={zipping}>{zipping ? 'Zipping…' : 'Download attachments (ZIP)'}</button>
+          )}
           <button className="pf-btn pf-btn--ghost pf-btn--sm" onClick={downloadJson}>Download data (JSON)</button>
           <button className="pf-btn pf-btn--sm" onClick={print} disabled={!ready}>{ready ? 'Print / save as PDF' : `Loading images ${imgsDone}/${imageCount}…`}</button>
         </span>

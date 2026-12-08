@@ -278,3 +278,29 @@ export interface PolicyAck {
   user_name: string;
   acknowledged_at: string;
 }
+
+// ── checks, training & consents ──
+export type CheckKind = 'dbs' | 'training' | 'consent' | 'reference' | 'other';
+export const CHECK_KINDS: { id: CheckKind; label: string; example: string }[] = [
+  { id: 'dbs', label: 'DBS check', example: 'Enhanced DBS with barred list' },
+  { id: 'training', label: 'Safeguarding training', example: 'Level 2 safeguarding' },
+  { id: 'consent', label: 'Consent', example: 'Consent to hold and share contact details' },
+  { id: 'reference', label: 'Reference', example: 'Reference from previous church' },
+  { id: 'other', label: 'Other', example: '' },
+];
+export interface PersonCheck {
+  id: string; person_id: string; kind: CheckKind; title: string; reference: string | null;
+  issued_on: string | null; expires_on: string | null; notes: string | null;
+  created_by_name: string; created_at: string;
+}
+
+export type SarKind = 'access' | 'correction' | 'erasure' | 'objection' | 'other';
+export type SarStatus = 'open' | 'in_progress' | 'completed' | 'refused';
+export const SAR_KINDS: { id: SarKind; label: string }[] = [
+  { id: 'access', label: 'Access to their data' }, { id: 'correction', label: 'Correct their data' },
+  { id: 'erasure', label: 'Erase their data' }, { id: 'objection', label: 'Object to use of data' }, { id: 'other', label: 'Other' },
+];
+export interface SubjectRequest {
+  id: string; person_id: string | null; requester: string; kind: SarKind; received_on: string;
+  due_on: string; status: SarStatus; completed_on: string | null; notes: string | null;
+}
