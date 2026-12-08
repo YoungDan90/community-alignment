@@ -9,6 +9,7 @@ import { isImage, signedUrls } from '@/lib/pastoral/files';
 import { loadReport, type ReportOptions, type ReportPerson } from '@/lib/pastoral/report';
 import { DATE_KINDS, ENTRY_KINDS, FILE_CATEGORIES, LEADER_ROLES, type CaseFile, type Person } from '@/lib/pastoral/types';
 import { usePastoral } from '@/components/pastoral/PastoralGate';
+import NoAccess from '@/components/pastoral/NoAccess';
 
 const OPTION_LABELS: [keyof ReportOptions, string, string][] = [
   ['profile', 'Profile details', 'Contact details, household, emergency contact'],
@@ -19,7 +20,7 @@ const OPTION_LABELS: [keyof ReportOptions, string, string][] = [
   ['images', 'Show photos and screenshots in the report', 'Images are embedded; other files are listed only'],
 ];
 
-export default function ExportPage() {
+function ExportPageInner() {
   return <Suspense fallback={<div className="pf-page"><div className="pf-skel" style={{ height: 120, borderRadius: 6 }} /></div>}><ExportInner /></Suspense>;
 }
 
@@ -283,4 +284,10 @@ function ReportBody({ r, opts, urls, first, onImg }: { r: ReportPerson; opts: Re
       <FileList files={r.files} opts={opts} urls={urls} onImg={onImg} />
     </article>
   );
+}
+
+export default function ExportPage() {
+  const { canSafeguard } = usePastoral();
+  if (!canSafeguard) return <NoAccess what="Export" />;
+  return <ExportPageInner />;
 }

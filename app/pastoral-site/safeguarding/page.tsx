@@ -7,12 +7,13 @@ import { pastoral } from '@/lib/pastoral/client';
 import { displayName, fmtDate } from '@/lib/pastoral/format';
 import { CONCERN_STATUSES, PERSON_COLUMNS, type Concern, type ConcernLeader, type ConcernStatus, type Person } from '@/lib/pastoral/types';
 import { usePastoral } from '@/components/pastoral/PastoralGate';
+import NoAccess from '@/components/pastoral/NoAccess';
 import { ConcernForm, Sheet } from '@/components/pastoral/bits';
 
 type ConcernWithPerson = Concern & { people: Pick<Person, 'first_name' | 'last_name' | 'preferred_name'> | null };
 type Filter = 'active' | 'mine' | ConcernStatus | 'all';
 
-export default function SafeguardingPage() {
+function SafeguardingPageInner() {
   const router = useRouter();
   const params = useSearchParams();
   const { me } = usePastoral();
@@ -83,6 +84,7 @@ export default function SafeguardingPage() {
                   {[c.people ? displayName(c.people) : 'Unknown', c.category, `raised ${fmtDate(c.reported_on)}`, leadOf(c.id) ? `lead: ${leadOf(c.id)}` : null].filter(Boolean).join(' · ')}
                 </p>
               </div>
+              {c.restricted && <span className="pp-badge pp-badge--lock">Restricted</span>}
               {mine.has(c.id) && <span className="pp-badge pp-badge--gold">You</span>}
               <span className={`pp-badge ${c.status === 'closed' ? 'pp-badge--ok' : 'pp-badge--sg'}`}>{c.status}</span>
             </Link>
@@ -97,4 +99,10 @@ export default function SafeguardingPage() {
       )}
     </div>
   );
+}
+
+export default function SafeguardingPage() {
+  const { canSafeguard } = usePastoral();
+  if (!canSafeguard) return <NoAccess what="Safeguarding" />;
+  return <SafeguardingPageInner />;
 }

@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { pastoral } from '@/lib/pastoral/client';
-import { MEMBERSHIP_STATUSES, PERSON_COLUMNS, type Household, type Person, type TeamMember } from '@/lib/pastoral/types';
+import { LEFT_REASONS, MEMBERSHIP, PERSON_COLUMNS, type Household, type MembershipStatus, type Person, type TeamMember } from '@/lib/pastoral/types';
+import { todayKey } from '@/lib/pastoral/format';
 
 interface Props {
   initial?: Person;
@@ -23,7 +24,11 @@ export default function PersonForm({ initial, households, team, onSaved, onCance
     email: initial?.email ?? '',
     phone: initial?.phone ?? '',
     address: initial?.address ?? '',
-    membership_status: initial?.membership_status ?? 'visitor',
+    membership_status: (initial?.membership_status ?? 'visitor') as MembershipStatus,
+    left_reason: initial?.left_reason ?? '',
+    background: initial?.background ?? '',
+    status_effective_on: todayKey(),
+    status_note: '',
     joined_on: initial?.joined_on ?? '',
     household_id: initial?.household_id ?? '',
     household_role: initial?.household_role ?? '',
@@ -55,6 +60,7 @@ export default function PersonForm({ initial, households, team, onSaved, onCance
     }
 
     const blank = (v: string) => v.trim() || null;
+    const statusChanged = !!initial && f.membership_status !== initial.membership_status;
     const row = {
       first_name: f.first_name.trim(),
       last_name: blank(f.last_name),
@@ -63,7 +69,10 @@ export default function PersonForm({ initial, households, team, onSaved, onCance
       email: blank(f.email)?.toLowerCase() ?? null,
       phone: blank(f.phone),
       address: blank(f.address),
-      membership_status: f.membership_status || null,
+      membership_status: f.membership_status,
+      left_reason: f.membership_status === 'left' ? blank(f.left_reason) : null,
+      background: blank(f.background),
+      ...(statusChanged ? { status_effective_on: f.status_effective_on || todayKey(), status_note: blank(f.status_note) } : {}),
       joined_on: f.joined_on || null,
       household_id: householdId,
       household_role: householdId ? blank(f.household_role) : null,
@@ -98,11 +107,29 @@ export default function PersonForm({ initial, households, team, onSaved, onCance
       <div><label className="pf-label" htmlFor="pf-addr">Address</label><textarea id="pf-addr" className="pf-input" rows={2} value={f.address} onChange={set('address')} /></div>
       <div className="pp-grid2">
         <div>
-          <label className="pf-label" htmlFor="pf-status">Connection</label>
+          <label className="pf-label" htmlFor="pf-status">Membership</label>
           <select id="pf-status" className="pf-input" value={f.membership_status} onChange={set('membership_status')}>
-            {MEMBERSHIP_STATUSES.map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
+            <optgroup label="Member">{MEMBERSHIP.filter((m) => m.group === 'member').map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</optgroup>
+            <optgroup label="Not a member">{MEMBERSHIP.filter((m) => m.group === 'not_member').map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</optgroup>
+            <optgroup label="Left">{MEMBERSHIP.filter((m) => m.group === 'left').map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</optgroup>
           </select>
         </div>
+        {f.membership_status === 'left' && (
+          <div>
+            <label className="pf-label" htmlFor="pf-leftwhy">Why they left</label>
+            <select id="pf-leftwhy" className="pf-input" value={f.left_reason} onChange={set('left_reason')}>
+              <option value="">Not recorded</option>
+              {LEFT_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+            </select>
+          </div>
+        )}
+        {initial && f.membership_status !== initial.membership_status && (
+          <>
+            <div><label className="pf-label" htmlFor="pf-effective">Change effective from</label><input id="pf-effective" className="pf-input" type="date" max={todayKey()} value={f.status_effective_on} onChange={set('status_effective_on')} style={{ colorScheme: 'dark' }} /></div>
+            <div><label className="pf-label" htmlFor="pf-snote">Note about the change</label><input id="pf-snote" className="pf-input" value={f.status_note} onChange={set('status_note')} placeholder="e.g. Became a member after baptism" /></div>
+          </>
+        )}
+        <div style={{ gridColumn: '1 / -1' }}><label className="pf-label" htmlFor="pf-bg">How we know them</label><input id="pf-bg" className="pf-input" value={f.background} onChange={set('background')} placeholder="e.g. Visited the Sunday service on 7 Dec; friend of the Okafors" /></div>
         <div><label className="pf-label" htmlFor="pf-joined">First came / joined</label><input id="pf-joined" className="pf-input" type="date" value={f.joined_on} onChange={set('joined_on')} style={{ colorScheme: 'dark' }} /></div>
         <div>
           <label className="pf-label" htmlFor="pf-house">Household</label>

@@ -8,7 +8,19 @@ type Stage = 'loading' | 'unconfigured' | 'signed-out' | 'mfa-enroll' | 'mfa-cha
 
 const IDLE_LIMIT_MS = 20 * 60 * 1000;
 
-interface Ctx { me: TeamMember; isAdmin: boolean; signOut: () => Promise<void>; refreshMe: () => Promise<void> }
+interface Ctx {
+  me: TeamMember;
+  isAdmin: boolean;
+  /** Read-only: can see people and notes, cannot edit or see safeguarding. */
+  isViewer: boolean;
+  /** Can add and edit (everyone except read-only viewers). */
+  canWrite: boolean;
+  /** Can see safeguarding cases (subject to per-case restriction). */
+  canSafeguard: boolean;
+  isDsl: boolean;
+  signOut: () => Promise<void>;
+  refreshMe: () => Promise<void>;
+}
 const PastoralContext = createContext<Ctx | null>(null);
 
 export function usePastoral() {
@@ -84,7 +96,10 @@ export default function PastoralGate({ children }: { children: React.ReactNode }
 
   if (stage === 'ready' && me) {
     return (
-      <PastoralContext.Provider value={{ me, isAdmin: me.role === 'admin', signOut, refreshMe: evaluate }}>
+      <PastoralContext.Provider value={{
+        me, isAdmin: me.role === 'admin', isViewer: me.role === 'viewer', canWrite: me.role !== 'viewer', canSafeguard: me.role !== 'viewer',
+        isDsl: !!me.is_dsl, signOut, refreshMe: evaluate,
+      }}>
         {children}
       </PastoralContext.Provider>
     );

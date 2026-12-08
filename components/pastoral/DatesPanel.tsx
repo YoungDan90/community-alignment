@@ -107,7 +107,7 @@ export function DateCard({ d, onEdit, onDelete }: { d: SignificantDate; onEdit?:
 export default function DatesPanel({ personId, dates, onChange }: {
   personId: string; dates: SignificantDate[]; onChange: (next: SignificantDate[]) => void;
 }) {
-  const { me, isAdmin } = usePastoral();
+  const { me, isAdmin, canWrite } = usePastoral();
   const [form, setForm] = useState<{ edit?: SignificantDate } | null>(null);
   const today = todayKey();
 
@@ -137,16 +137,16 @@ export default function DatesPanel({ personId, dates, onChange }: {
             onSaved={(d) => { onChange(form.edit ? dates.map((x) => (x.id === d.id ? d : x)) : [...dates, d]); setForm(null); }}
           />
         </div>
-      ) : (
+      ) : canWrite ? (
         <button className="pf-btn pf-btn--ghost" style={{ marginBottom: 16 }} onClick={() => setForm({})}>+ Add a significant date</button>
-      )}
+      ) : null}
       {sorted.length === 0 ? (
         <p className="pp-muted">No dates yet — court hearings, hospital stays, bereavements and anniversaries you want the team to remember.</p>
       ) : (
         <div className="pp-stack">
           {sorted.map((d) => (
-            <DateCard key={d.id} d={d} onEdit={() => setForm({ edit: d })}
-              onDelete={d.created_by === me.user_id || isAdmin ? () => remove(d) : undefined} />
+            <DateCard key={d.id} d={d} onEdit={canWrite ? () => setForm({ edit: d }) : undefined}
+              onDelete={canWrite && (d.created_by === me.user_id || isAdmin) ? () => remove(d) : undefined} />
           ))}
         </div>
       )}

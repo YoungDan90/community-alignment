@@ -195,3 +195,12 @@
   .pp-report-files img { max-height: 90mm; }
   .pp-policy-p, .pp-policy-list li { color: #000; }
 }
+
+/* ── membership + restricted ── */
+.pp-badge--vis { border-color: rgba(198, 167, 94, 0.45); color: var(--pf-gold); }
+.pp-badge--lock { border-color: rgba(224, 112, 112, 0.45); color: #f0a0a0; background: rgba(224, 112, 112, 0.1); }
+.pp-timeline-mini { list-style: none; margin: 0; padding: 0 0 0 16px; border-left: 1px solid var(--pf-border); }
+.pp-timeline-mini li { position: relative; padding: 0 0 14px 14px; }
+.pp-timeline-mini li::before { content: ''; position: absolute; left: -21px; top: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--pf-bg); border: 2px solid var(--pf-gold); }
+.pp-status-card { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; justify-content: space-between; }
+.pp-status-big { margin: 0 0 4px; font-family: var(--pf-serif); font-size: 24px; color: var(--pf-text-bright); line-height: 1.1; }

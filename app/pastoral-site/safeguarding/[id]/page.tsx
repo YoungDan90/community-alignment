@@ -11,11 +11,15 @@ import {
 } from '@/lib/pastoral/types';
 import FilesPanel from '@/components/pastoral/FilesPanel';
 import LeadersPanel from '@/components/pastoral/LeadersPanel';
+import RelatedCases from '@/components/pastoral/RelatedCases';
+import { usePastoral } from '@/components/pastoral/PastoralGate';
+import NoAccess from '@/components/pastoral/NoAccess';
 
 type ConcernWithPerson = Concern & { people: Pick<Person, 'id' | 'first_name' | 'last_name' | 'preferred_name'> | null };
 
-export default function ConcernPage() {
+function ConcernPageInner() {
   const { id } = useParams<{ id: string }>();
+  const { me, isDsl } = usePastoral();
   const [concern, setConcern] = useState<ConcernWithPerson | null>(null);
   const [entries, setEntries] = useState<ConcernEntry[]>([]);
   const [leaders, setLeaders] = useState<ConcernLeader[]>([]);
@@ -41,7 +45,7 @@ export default function ConcernPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const updateMeta = async (fields: Partial<Pick<Concern, 'status' | 'category' | 'title'>>) => {
+  const updateMeta = async (fields: Partial<Pick<Concern, 'status' | 'category' | 'title' | 'restricted'>>) => {
     setError('');
     const { error: err } = await pastoral().from('safeguarding_concerns').update(fields).eq('id', id);
     if (err) { setError('Couldn’t update — please try again.'); return; }
@@ -72,6 +76,13 @@ export default function ConcernPage() {
         </p>
       </div>
 
+      {concern.restricted && (
+        <div className="pp-alert" role="note">
+          <span aria-hidden="true">!</span>
+          <span><strong>Restricted case.</strong> Only safeguarding leads, whoever raised it and the leaders linked below can open it. Everyone else on the team can see only that a concern exists.</span>
+        </div>
+      )}
+
       <div className="pp-grid2" style={{ marginBottom: 20 }}>
         <div>
           <label className="pf-label" htmlFor="sg-status">Status</label>
@@ -89,7 +100,19 @@ export default function ConcernPage() {
       </div>
       {error && <p className="pp-error" role="alert">{error}</p>}
 
+      {(isDsl || concern.created_by === me.user_id) && (
+        <label style={{ display: 'flex', gap: 12, alignItems: 'flex-start', cursor: 'pointer', minHeight: 44, marginBottom: 20 }}>
+          <input type="checkbox" checked={concern.restricted} onChange={(e) => updateMeta({ restricted: e.target.checked })} style={{ width: 20, height: 20, marginTop: 2, accentColor: 'var(--pf-gold)', flexShrink: 0 }} />
+          <span>
+            <span style={{ display: 'block', fontSize: 14, color: 'var(--pf-text-bright)' }}>Restrict this case</span>
+            <span className="pp-muted" style={{ fontSize: 12 }}>Limit it to safeguarding leads, you and the leaders you link. Linking someone below gives them access.</span>
+          </span>
+        </label>
+      )}
+
       <LeadersPanel concernId={concern.id} leaders={leaders} team={team} onChange={setLeaders} />
+
+      <RelatedCases concernId={concern.id} />
 
       <p className="pf-card-label">Original account</p>
       <div className="pp-original">
@@ -177,4 +200,10 @@ function EntryComposer({ concernId, onAdded }: { concernId: string; onAdded: (e:
       <button className="pf-btn" style={{ marginTop: 12 }} disabled={saving || !body.trim()}>{saving ? 'Saving…' : 'Add entry'}</button>
     </form>
   );
+}
+
+export default function ConcernPage() {
+  const { canSafeguard } = usePastoral();
+  if (!canSafeguard) return <NoAccess what="Safeguarding" />;
+  return <ConcernPageInner />;
 }

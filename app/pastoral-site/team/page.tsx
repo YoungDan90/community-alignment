@@ -6,7 +6,7 @@ import { fmtDate } from '@/lib/pastoral/format';
 import type { TeamMember, TeamRole } from '@/lib/pastoral/types';
 import { usePastoral } from '@/components/pastoral/PastoralGate';
 
-const ROLE_LABEL: Record<TeamRole, string> = { pending: 'Awaiting approval', member: 'Pastoral team', admin: 'Admin', removed: 'Removed' };
+const ROLE_LABEL: Record<TeamRole, string> = { pending: 'Awaiting approval', member: 'Pastoral team', admin: 'Admin', viewer: 'Read-only', removed: 'Removed' };
 
 export default function TeamPage() {
   const { me, isAdmin, refreshMe } = usePastoral();
@@ -24,7 +24,7 @@ export default function TeamPage() {
 
   if (!isAdmin) return <div className="pf-page"><p className="pp-muted">Only admins can manage the team.</p></div>;
 
-  const update = async (m: TeamMember, fields: Partial<Pick<TeamMember, 'role' | 'display_name'>>) => {
+  const update = async (m: TeamMember, fields: Partial<Pick<TeamMember, 'role' | 'display_name' | 'is_dsl'>>) => {
     setError('');
     if (fields.role && m.user_id === me.user_id && fields.role !== 'admin') {
       if (!window.confirm('Remove your own admin access? Someone else will need to restore it.')) return;
@@ -37,7 +37,7 @@ export default function TeamPage() {
 
   const groups: [string, TeamMember[]][] = [
     ['Awaiting approval', team.filter((t) => t.role === 'pending')],
-    ['Team', team.filter((t) => t.role === 'member' || t.role === 'admin')],
+    ['Team', team.filter((t) => t.role === 'member' || t.role === 'admin' || t.role === 'viewer')],
     ['Removed', team.filter((t) => t.role === 'removed')],
   ];
 
@@ -48,6 +48,9 @@ export default function TeamPage() {
         <h1 className="pf-title">Pastoral team</h1>
         <p className="pf-sub">
           To add someone: invite their email in Supabase (Authentication → Users → Add user). Once they sign in and set up their authenticator, approve them here.
+        </p>
+        <p className="pp-muted" style={{ marginTop: 8 }}>
+          <strong>Pastoral team</strong> can add and edit and see safeguarding. <strong>Safeguarding leads</strong> can also open any restricted case. <strong>Read-only</strong> people can see profiles and notes, but nothing else.
         </p>
       </div>
       {error && <p className="pp-error" role="alert">{error}</p>}
@@ -63,7 +66,10 @@ export default function TeamPage() {
                     <p style={{ margin: 0, color: 'var(--pf-text-bright)', overflowWrap: 'anywhere' }}>{m.display_name || m.email}</p>
                     <p className="pp-muted" style={{ margin: '2px 0 0', fontSize: 12 }}>{m.email} · since {fmtDate(m.created_at)}</p>
                   </div>
-                  <span className={`pp-badge ${m.role === 'admin' ? 'pp-badge--gold' : m.role === 'pending' ? 'pp-badge--sg' : ''}`}>{ROLE_LABEL[m.role]}</span>
+                  <span className="pp-badges">
+                    {m.is_dsl && <span className="pp-badge pp-badge--sg">Safeguarding lead</span>}
+                    <span className={`pp-badge ${m.role === 'admin' ? 'pp-badge--gold' : m.role === 'pending' ? 'pp-badge--sg' : ''}`}>{ROLE_LABEL[m.role]}</span>
+                  </span>
                 </div>
                 <div className="pp-grid2" style={{ marginTop: 12, alignItems: 'end' }}>
                   <div>
@@ -74,7 +80,13 @@ export default function TeamPage() {
                   </div>
                   <div className="pp-actions">
                     {m.role === 'pending' && <button className="pf-btn pf-btn--sm" onClick={() => update(m, { role: 'member' })}>Approve</button>}
+                    {m.role === 'pending' && <button className="pf-btn pf-btn--ghost pf-btn--sm" onClick={() => update(m, { role: 'viewer' })}>Approve as read-only</button>}
                     {m.role === 'member' && <button className="pf-btn pf-btn--ghost pf-btn--sm" onClick={() => update(m, { role: 'admin' })}>Make admin</button>}
+                    {(m.role === 'member' || m.role === 'admin') && (
+                      <button className="pf-btn pf-btn--ghost pf-btn--sm" onClick={() => update(m, { is_dsl: !m.is_dsl })}>{m.is_dsl ? 'Remove safeguarding lead' : 'Make safeguarding lead'}</button>
+                    )}
+                    {m.role === 'member' && <button className="pf-btn pf-btn--quiet pf-btn--sm" onClick={() => window.confirm(`Make ${m.display_name || m.email} read-only? They will be able to see people and notes but not edit anything or see safeguarding.`) && update(m, { role: 'viewer', is_dsl: false })}>Make read-only</button>}
+                    {m.role === 'viewer' && <button className="pf-btn pf-btn--ghost pf-btn--sm" onClick={() => update(m, { role: 'member' })}>Make full team member</button>}
                     {m.role === 'admin' && <button className="pf-btn pf-btn--quiet pf-btn--sm" onClick={() => update(m, { role: 'member' })}>Remove admin</button>}
                     {m.role !== 'removed'
                       ? <button className="pf-btn pf-btn--quiet pf-btn--sm" style={{ color: 'var(--pf-danger)' }} onClick={() => window.confirm(`Remove ${m.display_name || m.email}'s access to all pastoral records?`) && update(m, { role: 'removed' })}>{m.role === 'pending' ? 'Decline' : 'Remove access'}</button>

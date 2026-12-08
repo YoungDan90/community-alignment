@@ -1,10 +1,11 @@
-export type TeamRole = 'pending' | 'member' | 'admin' | 'removed';
+export type TeamRole = 'pending' | 'member' | 'admin' | 'viewer' | 'removed';
 
 export interface TeamMember {
   user_id: string;
   email: string;
   display_name: string | null;
   role: TeamRole;
+  is_dsl: boolean;
   created_at: string;
 }
 
@@ -33,6 +34,9 @@ export interface Person {
   care_lead_id: string | null;
   tags: string[];
   archived: boolean;
+  left_on: string | null;
+  left_reason: string | null;
+  background: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -48,6 +52,7 @@ export interface PastoralNote {
   follow_up_done: boolean;
   author_id: string;
   author_name: string;
+  assigned_to: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -65,6 +70,7 @@ export interface Concern {
   description: string;
   created_by: string;
   created_by_name: string;
+  restricted: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -125,10 +131,45 @@ export const AGENCIES = [
   "Children's Services (MASH)", 'LADO', 'Adult Social Care', 'Police', 'GP / health', 'Thirtyone:eight', 'School', 'Other',
 ];
 
-export const MEMBERSHIP_STATUSES = ['visitor', 'attendee', 'member', 'leader'];
+export type MembershipStatus = 'member' | 'leader' | 'attendee' | 'visitor' | 'external' | 'left';
+
+export const MEMBERSHIP: { id: MembershipStatus; label: string; group: 'member' | 'not_member' | 'left'; hint: string }[] = [
+  { id: 'member', label: 'Member', group: 'member', hint: 'A member of Alignment Church' },
+  { id: 'leader', label: 'Member & leader', group: 'member', hint: 'A member who serves in leadership' },
+  { id: 'attendee', label: 'Regular attender', group: 'not_member', hint: 'Comes regularly, not (yet) a member' },
+  { id: 'visitor', label: 'Visitor', group: 'not_member', hint: 'Has visited, e.g. a Sunday guest or event' },
+  { id: 'external', label: 'Not connected to the church', group: 'not_member', hint: 'Recorded only for safeguarding or pastoral reasons' },
+  { id: 'left', label: 'Left the church', group: 'left', hint: 'No longer part of the church' },
+];
+
+export const LEFT_REASONS = ['Moved away', 'Joined another church', 'Stopped attending', 'Asked to leave', 'Passed away', 'Other'];
+
+export const membershipLabel = (s: string | null) => MEMBERSHIP.find((m) => m.id === s)?.label ?? 'Not set';
+export const membershipGroup = (s: string | null) => MEMBERSHIP.find((m) => m.id === s)?.group ?? 'not_member';
+
+export interface MembershipChange {
+  id: string;
+  person_id: string;
+  from_status: string | null;
+  to_status: string | null;
+  effective_on: string;
+  note: string | null;
+  changed_by_name: string | null;
+  created_at: string;
+}
+
+export interface ConcernLink {
+  id: string;
+  concern_id: string;
+  related_concern_id: string;
+  note: string | null;
+  added_by: string;
+  added_by_name: string;
+  created_at: string;
+}
 
 export const PERSON_COLUMNS =
-  'id, community_profile_id, first_name, last_name, preferred_name, date_of_birth, email, phone, address, household_id, household_role, membership_status, joined_on, emergency_contact_name, emergency_contact_phone, care_lead_id, tags, archived, created_at, updated_at';
+  'id, community_profile_id, first_name, last_name, preferred_name, date_of_birth, email, phone, address, household_id, household_role, membership_status, joined_on, emergency_contact_name, emergency_contact_phone, care_lead_id, tags, archived, left_on, left_reason, background, created_at, updated_at';
 
 // ── files ──
 export type FileCategory = 'care_plan' | 'safeguarding_plan' | 'consent' | 'court' | 'screenshot' | 'correspondence' | 'photo' | 'other';

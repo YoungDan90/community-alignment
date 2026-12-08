@@ -38,6 +38,10 @@ export const addDaysKey = (key: string, days: number) => {
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
 };
 
+/** Whole days since an ISO timestamp (or date), or null. */
+export const daysSince = (iso: string | null | undefined) =>
+  iso ? Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000)) : null;
+
 export const fmtBytes = (n: number | null) => {
   if (!n) return '';
   if (n < 1024) return `${n} B`;

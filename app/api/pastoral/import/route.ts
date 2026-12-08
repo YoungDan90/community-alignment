@@ -96,13 +96,13 @@ export async function POST(request: NextRequest) {
       phone: prof.phone,
       address: prof.address,
       date_of_birth: prof.birthday,
-      membership_status: prof.member_status,
+      membership_status: mapStatus(prof.member_status),
       joined_on: prof.join_date,
     };
     const match = byProfile.get(prof.id) ?? (email ? byEmail.get(email) : undefined);
 
     if (!match) {
-      inserts.push({ ...fromCommunity, membership_status: prof.member_status ?? 'member', community_profile_id: prof.id });
+      inserts.push({ ...fromCommunity, membership_status: mapStatus(prof.member_status), community_profile_id: prof.id });
       continue;
     }
 
@@ -132,4 +132,11 @@ export async function POST(request: NextRequest) {
   }
 
   return NextResponse.json({ created, updated }, { headers: noStore });
+}
+
+/** Community statuses aren't all valid here; anything unrecognised becomes 'member'. */
+function mapStatus(s: string | null): string {
+  const ok = ['member', 'leader', 'attendee', 'visitor', 'external', 'left'];
+  const v = (s ?? '').toLowerCase();
+  return ok.includes(v) ? v : 'member';
 }

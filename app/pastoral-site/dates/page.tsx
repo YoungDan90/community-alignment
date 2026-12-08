@@ -7,6 +7,7 @@ import { daysUntil, displayName, fmtDate, fmtTime, nextOccurrence, relativeDay, 
 import { DATE_KINDS, PERSON_COLUMNS, type DateKind, type Person, type SignificantDate } from '@/lib/pastoral/types';
 import { DateForm, kindLabel } from '@/components/pastoral/DatesPanel';
 import { Sheet } from '@/components/pastoral/bits';
+import { usePastoral } from '@/components/pastoral/PastoralGate';
 
 type Range = '30' | '90' | 'all' | 'past';
 const RANGES: { id: Range; label: string }[] = [
@@ -17,6 +18,7 @@ const RANGES: { id: Range; label: string }[] = [
 ];
 
 export default function DatesPage() {
+  const { canWrite } = usePastoral();
   const [dates, setDates] = useState<SignificantDate[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [loading, setLoading] = useState(true);
@@ -62,7 +64,7 @@ export default function DatesPage() {
           <h1 className="pf-title">Significant dates</h1>
           <p className="pf-sub">Court hearings, hospital stays, bereavements and anniversaries — so no one is forgotten on a hard day.</p>
         </div>
-        <button className="pf-btn pf-btn--sm" onClick={() => setAdding(true)}>+ Add a date</button>
+        {canWrite && <button className="pf-btn pf-btn--sm" onClick={() => setAdding(true)}>+ Add a date</button>}
       </div>
 
       <div className="pf-tabs" role="group" aria-label="When" style={{ flexWrap: 'nowrap', overflowX: 'auto', scrollbarWidth: 'none' }}>
